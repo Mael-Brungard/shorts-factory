@@ -1,0 +1,8 @@
+{% extends "base.html" %}
+{% block title %}Journal{% endblock %}
+{% block content %}
+<div class="row"><h1>Journal</h1>
+  <nav class="tabs right"><a href="/logs" class="{{ 'on' if level != 'warn' }}">Tout</a><a href="/logs?level=warn" class="{{ 'on' if level == 'warn' }}">Avertissements et erreurs</a></nav></div>
+<pre class="logbox" id="log" hx-get="/logs/tail?level={{ level }}" hx-trigger="every 6s" hx-swap="innerHTML">{% include "_log_lines.html" %}</pre>
+<p class="muted small">Les lignes les plus récentes sont en haut. Le fichier complet est dans <span class="mono">data/logs/shortsfactory.log</span>.</p>
+{% endblock %}

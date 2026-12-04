@@ -1,0 +1,7 @@
+{% macro chip(status) -%}
+{% set m = STATUS_META.get(status, (status, 'gray')) %}<span class="chip {{ m[1] }}">{{ m[0] }}</span>
+{%- endmacro %}
+
+{% macro hidden(next='') -%}
+<input type="hidden" name="_csrf" value="{{ csrf }}">{% if next %}<input type="hidden" name="_next" value="{{ next }}">{% endif %}
+{%- endmacro %}

@@ -1,0 +1,28 @@
+{% from "_macros.html" import chip, hidden with context %}
+<div id="status-panel"{% if caps.inflight %} hx-get="/videos/{{ row.id }}/live?seen={{ row.status }}" hx-trigger="every 3s" hx-swap="outerHTML"{% endif %}>
+  <div class="card">
+    <div class="row"><h1>{{ row.title or row.topic or 'Sans titre' }}</h1></div>
+    <div class="row">
+      {{ chip(row.status) }}
+      {% if row.status == 'scheduled' %}<span>publication prévue le <strong>{{ row.scheduled_at|local('%d/%m à %H:%M') }}</strong> ({{ row.scheduled_at|ago }})</span>{% endif %}
+      {% if row.status == 'published' %}<span class="muted">le {{ row.published_at|local('%d/%m à %H:%M') }}</span>{% endif %}
+      {% if row.status == 'dry_run' %}<span class="muted">simulation du {{ row.published_at|local('%d/%m à %H:%M') }} : rien n'a été publié</span>{% endif %}
+      {% if caps.inflight %}<span class="muted small">mise à jour automatique…</span>{% endif %}
+    </div>
+    {% if row.error and row.status in ('failed', 'rejected') %}
+    <div class="errbox" role="alert"><strong>{{ {'publish': 'Publication', 'render': 'Rendu', 'generate': 'Écriture', 'moderation': 'Modération', 'review': 'Relecture'}.get(row.error_stage, 'Erreur') }} :</strong> {{ row.error }}</div>
+    {% endif %}
+    {% if caps.retry %}
+    <form method="post" action="/videos/{{ row.id }}/retry" class="inline" {% if row.error_stage == 'publish' %}data-confirm="Avant de réessayer, vérifie sur les réseaux que ce short n'est pas déjà en ligne (risque de doublon). Continuer ?"{% endif %}>
+      {{ hidden('/videos/' ~ row.id) }}<button class="btn primary" type="submit">{{ 'Réessayer la publication' if row.error_stage == 'publish' else ('Refaire le rendu' if row.error_stage == 'render' else 'Réécrire un nouveau script') }}</button></form>
+    {% endif %}
+    {% if links %}
+    <h3>Publications</h3>
+    <ul class="linklist">
+      {% for l in links %}<li><span class="chip {{ 'green' if l.status == 'success' else 'gray' }}">{{ PLATFORM_LABELS.get(l.platform, l.platform) }}</span>
+        {% if l.url %}<a href="{{ l.url }}" target="_blank" rel="noopener noreferrer">Voir la publication ↗</a>{% else %}<span class="muted small">{{ l.status or 'envoyé' }}</span>{% endif %}</li>{% endfor %}
+    </ul>
+    {% endif %}
+    {% for e in post_errors %}<div class="errbox">{{ e }}</div>{% endfor %}
+  </div>
+</div>

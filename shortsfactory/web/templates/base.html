@@ -1,0 +1,33 @@
+{% from "_macros.html" import hidden with context %}<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<meta name="htmx-config" content='{"includeIndicatorStyles":false,"allowEval":false}'>
+<title>{% block title %}{% endblock %} · {{ s.channel_name }}</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Ctext y=%2726%27 font-size=%2726%27%3E%F0%9F%8E%AC%3C/text%3E%3C/svg%3E">
+<link rel="stylesheet" href="/static/app.css?v={{ asset_v }}">
+<script src="/static/htmx.min.js" defer></script>
+<script src="/static/app.js?v={{ asset_v }}" defer></script>
+</head>
+<body hx-headers='{"X-CSRF-Token":"{{ csrf }}"}'>
+<header class="top"><div class="in">
+  <a class="brand" href="/">🎬 {{ s.channel_name }}</a>
+  <nav class="nav" aria-label="Navigation principale">
+    {% set nav_links = [('/', 'Tableau de bord'), ('/videos', 'Vidéos'), ('/generate', 'Générer'), ('/trends', 'Tendances'), ('/jobs', 'File'), ('/settings', 'Réglages'), ('/logs', 'Journal')] %}
+    {% for href, label in nav_links %}
+      <a href="{{ href }}" class="{{ 'on' if (path == href or (href != '/' and path.startswith(href))) }}">{{ label }}{% if href == '/videos' and nav_review %}<span class="badge" title="Shorts à valider">{{ nav_review }}</span>{% endif %}</a>
+    {% endfor %}
+  </nav>
+  <form method="post" action="/logout" class="inline">{{ hidden() }}<button class="btn ghost sm" type="submit">Déconnexion</button></form>
+</div></header>
+{% if s.publisher == 'dryrun' %}
+<div class="wrapb"><div class="banner warn"><strong>Mode simulation :</strong> aucune vidéo n'est publiée sur les réseaux (elles sont copiées dans <span class="mono">data/outbox</span>). Pour publier pour de vrai : <a href="/settings">Réglages → Publication</a> et clé Ayrshare dans <span class="mono">.env</span>.</div></div>
+{% endif %}
+<main>
+{% for kind, msg in flashes %}<div class="flash {{ kind }}" role="status">{{ msg }}</div>{% endfor %}
+{% block content %}{% endblock %}
+</main>
+</body>
+</html>

@@ -1,0 +1,2 @@
+{% if lines %}{% for ln in lines %}{% if ' ERROR ' in ln or ' CRITICAL ' in ln %}<span class="e">{{ ln }}</span>{% elif ' WARNING ' in ln %}<span class="w">{{ ln }}</span>{% else %}{{ ln }}{% endif %}
+{% endfor %}{% else %}Aucune ligne pour l'instant.{% endif %}

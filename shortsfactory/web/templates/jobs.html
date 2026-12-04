@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% from "_macros.html" import hidden with context %}
+{% block title %}File{% endblock %}
+{% block content %}
+<h1>File de tâches</h1>
+<p class="muted">{{ counts.get('queued', 0) }} en attente · {{ counts.get('running', 0) }} en cours · {{ counts.get('failed', 0) }} en échec{% if workers %} · en ce moment : {{ workers|join(', ') }}{% endif %}</p>
+<div class="card"><div class="tablewrap"><table>
+  <thead><tr><th>#</th><th>Tâche</th><th>Short</th><th>Statut</th><th>Créée</th><th>Durée</th><th></th></tr></thead>
+  <tbody>
+  {% for j in jobs %}
+  <tr>
+    <td class="muted">{{ j.id }}</td><td>{{ JOB_LABELS.get(j.type, j.type) }}</td>
+    <td>{% if j.short_id %}<a href="/videos/{{ j.short_id }}">#{{ j.short_id }}</a> <span class="muted small">{{ (titles.get(j.short_id) or '')[:46] }}</span>{% endif %}</td>
+    <td>{{ JOB_STATUS.get(j.status, j.status) }}{% if j.error %}<div class="err small">{{ j.error[:100] }}</div>{% endif %}</td>
+    <td class="muted">{{ j.created_at|local }}</td>
+    <td class="muted">{% if j.started_at and j.finished_at %}{{ ((j.finished_at|parse_dt - j.started_at|parse_dt).total_seconds())|round|int }} s{% else %}—{% endif %}</td>
+    <td>{% if j.status == 'queued' %}<form method="post" action="/jobs/{{ j.id }}/cancel" class="inline">{{ hidden('/jobs') }}<button class="btn sm" type="submit">Annuler</button></form>{% endif %}</td>
+  </tr>
+  {% else %}<tr><td colspan="7" class="empty">Aucune tâche.</td></tr>
+  {% endfor %}
+  </tbody></table></div></div>
+{% endblock %}

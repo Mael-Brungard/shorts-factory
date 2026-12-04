@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+{% block title %}{{ title }}{% endblock %}
+{% block content %}
+<div class="card narrow">
+  <h1>{{ status }} — {{ title }}</h1>
+  <p>{{ detail }}</p>
+  <p><a class="btn" href="/">Retour au tableau de bord</a></p>
+</div>
+{% endblock %}

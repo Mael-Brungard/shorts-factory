@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% from "_macros.html" import hidden with context %}
+{% block title %}Générer{% endblock %}
+{% block content %}
+<h1>Générer des shorts</h1>
+<form method="post" action="/generate" class="card narrow">
+  {{ hidden() }}
+  <div class="field"><label for="g_topic">Idée ou sujet</label>
+    <input id="g_topic" type="text" name="topic" maxlength="120" placeholder="ex. : le voisin qui perce toujours le dimanche matin">
+    <p class="help">Laisse vide et clique sur « Surprends-moi » pour un thème au hasard parmi les sujets intemporels.</p></div>
+  <div class="field"><label for="g_angle">Consigne (facultatif)</label>
+    <textarea id="g_angle" name="angle" rows="2" maxlength="300" placeholder="ex. : le narrateur est blasé, chute avec un jeu de mots"></textarea></div>
+  <div class="field"><label for="g_format">Format</label>
+    <select id="g_format" name="format"><option value="">Automatique (alterne les formats)</option>
+      {% for key, label in formats.items() %}<option value="{{ key }}">{{ label }}</option>{% endfor %}</select></div>
+  <div class="field"><label for="g_count">Nombre de variantes</label>
+    <input id="g_count" type="number" name="count" min="1" max="5" value="1">
+    <p class="help">Chaque short = 1 à 3 appels Claude + une voix ElevenLabs (≈ {{ avg }} caractères) + un rendu vidéo (1 à 2 min).</p></div>
+  <fieldset class="field plain">
+    <label>Après le rendu</label>
+    <label class="check"><input type="radio" name="mode" value="review" checked> Attendre ma validation</label>
+    <label class="check"><input type="radio" name="mode" value="auto"> Publier dès que c'est prêt</label>
+    {% if s.review_required %}<p class="help">La validation manuelle est obligatoire dans les réglages : « publier dès que c'est prêt » sera ignoré.</p>{% endif %}
+  </fieldset>
+  <div class="actions">
+    <button class="btn primary" type="submit">Générer</button>
+    <button class="btn" type="submit" name="surprise" value="1" formnovalidate>Surprends-moi</button>
+  </div>
+</form>
+{% endblock %}

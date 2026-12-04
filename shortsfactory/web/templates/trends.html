@@ -1,0 +1,34 @@
+{% extends "base.html" %}
+{% from "_macros.html" import hidden with context %}
+{% block title %}Tendances{% endblock %}
+{% block content %}
+<div class="row"><h1>Tendances Google ({{ s.geo }})</h1><a class="btn sm right" href="/trends?refresh=1">Actualiser</a></div>
+<p class="muted">Le générateur automatique ne retient que les tendances récentes et non sensibles. Ici tu peux en lancer une toi-même.</p>
+{% if error %}<div class="flash err">{{ error }}</div>{% endif %}
+{% if rows %}
+<div class="card"><div class="tablewrap"><table>
+  <thead><tr><th>Tendance</th><th>Recherches</th><th>Âge</th><th></th></tr></thead>
+  <tbody>
+  {% for r in rows %}
+  <tr>
+    <td><strong>{{ r.trend.title }}</strong>
+      {% if r.trend.news %}<div class="muted small">{{ r.trend.news[:2]|join(' · ') }}</div>{% endif %}
+      <div class="row">
+        {% if r.blocked %}<span class="chip red">mot-clé écarté</span>{% endif %}
+        {% if r.stale %}<span class="chip gray">trop ancienne</span>{% endif %}
+        {% if r.seen %}<span class="chip teal">déjà traitée</span>{% endif %}
+      </div></td>
+    <td>{{ r.trend.traffic|num if r.trend.traffic else '—' }}</td>
+    <td class="muted">{{ ('%d h' % r.age_h) if r.age_h is not none else '—' }}</td>
+    <td>
+      {% if not r.blocked %}
+      <form method="post" action="/trends/generate" class="row">{{ hidden('/trends') }}<input type="hidden" name="title" value="{{ r.trend.title }}">
+        <button class="btn sm" type="submit" name="mode" value="review">Générer (à valider)</button>
+        <button class="btn sm primary" type="submit" name="mode" value="auto" data-confirm="Générer et publier automatiquement « {{ r.trend.title }} » dès que c'est prêt ?">Générer + publier</button></form>
+      {% else %}<span class="muted small">sujet sensible</span>{% endif %}
+    </td>
+  </tr>
+  {% endfor %}
+  </tbody></table></div></div>
+{% elif not error %}<div class="card empty">Aucune tendance lue.</div>{% endif %}
+{% endblock %}

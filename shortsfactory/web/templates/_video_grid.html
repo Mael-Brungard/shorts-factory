@@ -1,0 +1,44 @@
+{% from "_macros.html" import chip, hidden with context %}
+<div id="grid"{% if tab == 'inflight' %} hx-get="/videos/grid?tab=inflight&q={{ q|urlencode }}&page={{ page }}" hx-trigger="every 5s" hx-swap="outerHTML"{% endif %}>
+{% if rows %}
+<form method="post" action="/videos/bulk" id="bulk">{{ hidden(back) }}</form>
+<div class="toolbar">
+  <label class="check"><input type="checkbox" data-toggle-all> Tout sélectionner</label>
+  {% if tab in ('all', 'review') %}<button class="btn sm primary" type="submit" form="bulk" name="action" value="approve" data-confirm="Publier tous les shorts sélectionnés qui sont à valider ?">Publier la sélection</button>{% endif %}
+  <button class="btn sm" type="submit" form="bulk" name="action" value="reject" data-confirm="Refuser les shorts sélectionnés ?">Refuser</button>
+  <button class="btn sm danger" type="submit" form="bulk" name="action" value="delete" data-confirm="Supprimer définitivement les shorts sélectionnés ?">Supprimer</button>
+  <span class="muted small right">{{ total }} résultat(s)</span>
+</div>
+<div class="vgrid">
+  {% for row in rows %}
+  <article class="vcard">
+    {% if row.status not in IN_FLIGHT %}<label class="sel"><input type="checkbox" name="ids" value="{{ row.id }}" form="bulk" aria-label="Sélectionner le short {{ row.id }}"></label>{% endif %}
+    <a class="thumb-link" href="/videos/{{ row.id }}">
+      {% if row.thumb_path %}<img class="thumb" loading="lazy" src="/media/{{ row.id }}/thumb?v={{ row.updated_at|version }}" alt="">
+      {% else %}<div class="thumb ph">{{ 'En cours…' if row.status in IN_FLIGHT else 'Pas d\'aperçu' }}</div>{% endif %}
+      {% if row.duration %}<span class="dur">{{ row.duration|dur }}</span>{% endif %}
+    </a>
+    <div class="vmeta">
+      <a class="vtitle" href="/videos/{{ row.id }}">{{ row.title or row.topic or 'Sans titre' }}</a>
+      <div class="row">{{ chip(row.status) }}<span class="muted small">{% if row.status == 'scheduled' %}{{ row.scheduled_at|local }}{% else %}{{ row.created_at|ago }}{% endif %}</span></div>
+      {% if row.error and row.status not in ('rendered', 'scheduled') %}<p class="err small">{{ row.error[:100] }}</p>{% endif %}
+      {% if row.status == 'rendered' and row.video_path %}
+      <form method="post" action="/videos/{{ row.id }}/publish">{{ hidden(back) }}
+        {% for p in s.platforms %}<input type="hidden" name="platforms" value="{{ p }}">{% endfor %}
+        <button class="btn primary sm" type="submit">Valider et publier</button></form>
+      {% endif %}
+    </div>
+  </article>
+  {% endfor %}
+</div>
+{% if pages > 1 %}
+<nav class="pager" aria-label="Pagination">
+  {% if page > 1 %}<a class="btn sm" href="/videos?tab={{ tab }}&q={{ q|urlencode }}&page={{ page - 1 }}">← Précédent</a>{% endif %}
+  <span class="muted small">page {{ page }} / {{ pages }}</span>
+  {% if page < pages %}<a class="btn sm" href="/videos?tab={{ tab }}&q={{ q|urlencode }}&page={{ page + 1 }}">Suivant →</a>{% endif %}
+</nav>
+{% endif %}
+{% else %}
+<div class="card empty">Aucun short ici pour l'instant.{% if tab != 'all' or q %} <a href="/videos">Tout afficher</a>{% endif %}</div>
+{% endif %}
+</div>

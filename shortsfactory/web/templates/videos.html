@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block title %}Vidéos{% endblock %}
+{% block content %}
+<h1>Vidéos</h1>
+<nav class="tabs" aria-label="Filtrer par statut">
+  {% for key, label, _ in TABS %}
+  <a href="/videos?tab={{ key }}{% if q %}&q={{ q|urlencode }}{% endif %}" class="{{ 'on' if tab == key }}">{{ label }}<small>{{ counts[key] }}</small></a>
+  {% endfor %}
+</nav>
+<div class="toolbar">
+  <form class="search" method="get" action="/videos"><input type="hidden" name="tab" value="{{ tab }}">
+    <input type="search" name="q" value="{{ q }}" placeholder="Rechercher un titre ou un sujet…" aria-label="Rechercher"></form>
+  <a class="btn primary" href="/generate">+ Générer</a>
+</div>
+{% include "_video_grid.html" %}
+{% endblock %}

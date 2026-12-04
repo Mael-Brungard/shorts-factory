@@ -1,0 +1,76 @@
+{% extends "base.html" %}
+{% from "_macros.html" import hidden with context %}
+{% block title %}Réglages{% endblock %}
+
+{% macro voice_options(current) -%}
+  <option value="">— choisir une voix ElevenLabs —</option>
+  {% for v in voices %}<option value="{{ v.voice_id }}" data-preview="{{ v.preview_url if v.preview_url.startswith('https://') else '' }}">{{ v.name }}{% set lab = v.labels.get('gender') or '' %}{% if lab %} · {{ lab }}{% endif %}{% if v.labels.get('accent') %} · {{ v.labels.get('accent') }}{% endif %}{% if v.category %} ({{ v.category }}){% endif %}</option>{% endfor %}
+{%- endmacro %}
+
+{% macro render_field(f) %}
+{% set v = values[f.name] %}
+<div class="field {{ 'has-error' if errors.get(f.name) }}">
+  {% if f.kind == 'bool' %}
+    <label class="check" for="f_{{ f.name }}"><input id="f_{{ f.name }}" type="checkbox" name="{{ f.name }}" {{ 'checked' if v }}> {{ f.label }}</label>
+  {% else %}
+    <label for="f_{{ f.name }}">{{ f.label }}</label>
+  {% endif %}
+  {% if f.name in overridden %}<span class="chip amber">modifié</span> <button class="linkbtn" type="submit" formaction="/settings/reset/{{ f.name }}" formnovalidate>rétablir la valeur du .env</button>{% endif %}
+  {% if f.kind in ('int', 'float') %}
+    <input id="f_{{ f.name }}" type="number" name="{{ f.name }}" value="{{ v }}" step="{{ '1' if f.kind == 'int' else 'any' }}"{% if f.min is not none %} min="{{ f.min }}"{% endif %}{% if f.max is not none %} max="{{ f.max }}"{% endif %}>
+  {% elif f.kind == 'str' %}
+    <input id="f_{{ f.name }}" type="text" name="{{ f.name }}" value="{{ v }}" maxlength="{{ f.maxlen }}">
+  {% elif f.kind in ('text', 'csv') %}
+    <textarea id="f_{{ f.name }}" name="{{ f.name }}" rows="{{ 3 if f.kind == 'text' else 2 }}" maxlength="{{ f.maxlen }}">{{ v }}</textarea>
+  {% elif f.kind == 'choice' %}
+    <select id="f_{{ f.name }}" name="{{ f.name }}">
+      {% for c in f.choices %}<option value="{{ c }}" {{ 'selected' if v == c }}>{{ {'dryrun': 'Simulation (ne publie rien)', 'ayrshare': 'Ayrshare (publication réelle)', 'elevenlabs': 'ElevenLabs', 'edge': 'edge-tts (gratuit, secours)'}.get(c, c) }}</option>{% endfor %}
+    </select>
+  {% elif f.kind == 'multi' %}
+    <div>{% for c in f.choices %}<label class="check"><input type="checkbox" name="{{ f.name }}" value="{{ c }}" {{ 'checked' if c in v }}> {{ PLATFORM_LABELS.get(c, c) }}</label>{% endfor %}</div>
+  {% elif f.kind == 'voice' %}
+    <div class="voice">
+      <input id="f_{{ f.name }}" type="text" name="{{ f.name }}" value="{{ v }}" maxlength="200" placeholder="identifiant de voix (plusieurs possibles, séparés par des virgules)">
+      {% if voices %}
+      <div class="pick">
+        <select class="voice-pick" id="pick_{{ f.name }}" data-target="f_{{ f.name }}" aria-label="Choisir une voix pour {{ f.label }}">{{ voice_options(v) }}</select>
+        <button class="btn sm" type="button" data-voice-play="pick_{{ f.name }}" title="Écouter un extrait">▶</button>
+        <button class="btn sm" type="button" data-voice-add="pick_{{ f.name }}" title="Ajouter à la liste">+</button>
+      </div>
+      {% endif %}
+    </div>
+  {% endif %}
+  {% if f.help %}<p class="help">{{ f.help }}{% if f.name in ('active_start_hour', 'active_end_hour') %} Fuseau : {{ s.timezone }}.{% endif %}</p>{% endif %}
+  {% if errors.get(f.name) %}<p class="msg" role="alert">{{ errors[f.name] }}</p>{% endif %}
+</div>
+{% endmacro %}
+
+{% block content %}
+<h1>Réglages</h1>
+
+<form method="post" action="/settings/test/anthropic" class="card" id="connections">
+  {{ hidden('/settings') }}
+  <h2>Connexions</h2>
+  <p class="muted small">Les clés d'API se règlent dans le fichier <span class="mono">.env</span> du serveur (elles ne passent jamais par cette page). Le bouton vérifie qu'elles fonctionnent.</p>
+  {% for key, name, ok, var in secrets %}
+  <p class="row"><strong>{{ name }}</strong>
+    <span class="chip {{ 'green' if ok else 'red' }}">{{ 'clé présente' if ok else 'clé manquante' }}</span>{% if var and not ok %}<span class="mono muted">{{ var }}</span>{% endif %}
+    <button class="btn sm right" type="submit" formaction="/settings/test/{{ key }}">Tester</button></p>
+  {% endfor %}
+  <p class="row"><strong>Alertes</strong> <span class="chip {{ 'green' if alert_hook else 'gray' }}">{{ 'webhook configuré' if alert_hook else 'aucun webhook' }}</span>
+    <span class="muted small">ALERT_WEBHOOK_URL : reçoit un message quand la génération se met en pause.</span></p>
+  {% if voices_error %}<p class="err small">{{ voices_error }}</p>{% endif %}
+</form>
+
+<form method="post" action="/settings">
+  {{ hidden('/settings') }}
+  {% for group, fields in groups %}
+  <section class="card">
+    <h2>{{ group }}</h2>
+    {% for f in fields %}{{ render_field(f) }}{% endfor %}
+  </section>
+  {% endfor %}
+  <div class="actions"><button class="btn primary" type="submit">Enregistrer les réglages</button>
+    <span class="muted small">Appliqués immédiatement, sans redémarrage.</span></div>
+</form>
+{% endblock %}

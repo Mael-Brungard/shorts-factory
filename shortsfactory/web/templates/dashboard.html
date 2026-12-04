@@ -1,0 +1,108 @@
+{% extends "base.html" %}
+{% from "_macros.html" import chip, hidden with context %}
+{% block title %}Tableau de bord{% endblock %}
+{% block content %}
+<h1>Tableau de bord</h1>
+
+{% if paused_reason %}
+<div class="banner danger" role="alert">
+  <strong>Génération automatique en pause :</strong> {{ paused_reason }}
+  <form method="post" action="/scheduler/resume" class="inline">{{ hidden('/') }}<button class="btn sm" type="submit">Reprendre</button></form>
+</div>
+{% endif %}
+
+<section class="stats">
+  <div class="stat"><b>{{ posted_today }}<small class="muted"> / {{ s.daily_cap }}</small></b><span>publiés aujourd'hui</span>
+    <progress value="{{ posted_today }}" max="{{ s.daily_cap }}"></progress></div>
+  <a class="stat" href="/videos?tab=review"><b>{{ stats.get('rendered', 0) }}</b><span>à valider</span></a>
+  <a class="stat" href="/videos?tab=inflight"><b>{{ inflight|length }}</b><span>en cours</span></a>
+  <a class="stat" href="/videos?tab=scheduled"><b>{{ stats.get('scheduled', 0) }}</b><span>planifiés</span></a>
+  <a class="stat" href="/videos?tab=failed"><b>{{ failed_24h }}</b><span>échecs sur 24 h</span></a>
+</section>
+
+<div class="cols">
+  <section class="card">
+    <h2>Générateur automatique</h2>
+    <p>
+      {% if not s.scheduler_enabled %}<span class="chip red">En pause</span>
+      {% elif active_now %}<span class="chip green">Actif</span>
+      {% else %}<span class="chip amber">Actif — hors plage horaire</span>{% endif %}
+      <span class="muted small">plage {{ s.active_start_hour }} h – {{ s.active_end_hour }} h ({{ s.timezone }})</span>
+    </p>
+    <p class="small">
+      Plafond <strong>{{ s.daily_cap }}</strong> par jour · rythme visé <strong>{{ s.min_per_day }}</strong> · vérification toutes les {{ s.poll_minutes }} min
+      {% if s.scheduler_enabled %}(prochaine dans {{ (next_cycle / 60)|round(0, 'ceil')|int }} min){% endif %}
+    </p>
+    <p class="small">
+      {% if s.review_required %}<span class="chip amber">Validation manuelle obligatoire</span>
+      {% elif s.auto_publish %}<span class="chip blue">Publication dès que le short est prêt</span>
+      {% else %}<span class="chip gray">Publication manuelle</span>{% endif %}
+      {% if s.publisher == 'ayrshare' %}<span class="chip green">Publication réelle (Ayrshare)</span>{% else %}<span class="chip gray">Simulation</span>{% endif %}
+    </p>
+    {% if last_cycle %}<p class="muted small">Dernier passage {{ last_cycle.at|ago }} : {{ last_cycle.trends }} tendance(s) retenue(s), {{ last_cycle.enqueued }} short(s) lancé(s).</p>{% endif %}
+    <div class="actions">
+      {% if s.scheduler_enabled %}
+        <form method="post" action="/scheduler/pause" class="inline">{{ hidden('/') }}<button class="btn" type="submit">Mettre en pause</button></form>
+      {% else %}
+        <form method="post" action="/scheduler/resume" class="inline">{{ hidden('/') }}<button class="btn primary" type="submit">Reprendre</button></form>
+      {% endif %}
+      <form method="post" action="/scheduler/run" class="inline">{{ hidden('/') }}<button class="btn" type="submit">Lancer un passage maintenant</button></form>
+    </div>
+  </section>
+
+  <section class="card" id="credits" hx-get="/partials/credits" hx-trigger="load, every 120s" hx-swap="innerHTML">
+    <h2>Crédits ElevenLabs</h2><p class="muted">Chargement…</p>
+  </section>
+</div>
+
+<section class="card" id="live" hx-get="/partials/live" hx-trigger="every 4s" hx-swap="innerHTML">
+  {% include "_live.html" %}
+</section>
+
+{% if review %}
+<section class="card">
+  <div class="row"><h2>À valider</h2><a class="right small" href="/videos?tab=review">Tout voir ({{ stats.get('rendered', 0) }})</a></div>
+  <div class="vgrid">
+    {% for row in review %}
+    <article class="vcard">
+      <a class="thumb-link" href="/videos/{{ row.id }}">
+        {% if row.thumb_path %}<img class="thumb" loading="lazy" src="/media/{{ row.id }}/thumb?v={{ row.updated_at|version }}" alt="">{% else %}<div class="thumb ph">Pas d'aperçu</div>{% endif %}
+        <span class="dur">{{ row.duration|dur }}</span></a>
+      <div class="vmeta"><a class="vtitle" href="/videos/{{ row.id }}">{{ row.title or row.topic }}</a>
+        <form method="post" action="/videos/{{ row.id }}/publish">{{ hidden('/') }}
+          {% for p in s.platforms %}<input type="hidden" name="platforms" value="{{ p }}">{% endfor %}
+          <button class="btn primary sm" type="submit">Valider et publier</button></form></div>
+    </article>
+    {% endfor %}
+  </div>
+</section>
+{% endif %}
+
+<div class="cols">
+  <section class="card">
+    <h2>Publications sur 7 jours</h2>
+    {% for day, n in week %}
+    <div class="week"><span class="muted">{{ day.strftime('%d/%m') }}</span><progress value="{{ n }}" max="{{ week_max }}"></progress><b>{{ n }}</b></div>
+    {% endfor %}
+  </section>
+  <section class="card">
+    <h2>Connexions</h2>
+    {% for name, ok in keys.items() %}
+    <p class="row"><span>{{ name }}</span><span class="right chip {{ 'green' if ok else 'red' }}">{{ 'configurée' if ok else 'manquante' }}</span></p>
+    {% endfor %}
+    <p class="small"><a href="/settings">Tester les connexions →</a></p>
+  </section>
+</div>
+
+{% if errors %}
+<section class="card">
+  <h2>Dernières erreurs</h2>
+  <div class="tablewrap"><table><tbody>
+    {% for e in errors %}
+    <tr><td><a href="/videos/{{ e.id }}">#{{ e.id }}</a></td><td class="muted">{{ e.error_stage or '—' }}</td>
+        <td class="err">{{ (e.error or '')[:160] }}</td><td class="muted">{{ e.updated_at|ago }}</td></tr>
+    {% endfor %}
+  </tbody></table></div>
+</section>
+{% endif %}
+{% endblock %}

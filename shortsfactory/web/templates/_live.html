@@ -1,0 +1,16 @@
+{% from "_macros.html" import chip with context %}
+<div class="row"><h2>En cours</h2>
+  <span class="muted small right">{{ job_counts.get('queued', 0) }} job(s) en attente · {{ job_counts.get('running', 0) }} en cours{% if workers %} · {{ workers|join(', ') }}{% endif %}</span></div>
+{% if inflight %}
+<div class="tablewrap"><table>
+  <thead><tr><th>#</th><th>Short</th><th>Étape</th><th>Depuis</th></tr></thead>
+  <tbody>
+  {% for r in inflight %}
+    <tr><td><a href="/videos/{{ r.id }}">{{ r.id }}</a></td>
+        <td><a href="/videos/{{ r.id }}">{{ r.title or r.topic or 'Sans titre' }}</a></td>
+        <td>{{ chip(r.status) }}</td><td class="muted">{{ r.updated_at|ago }}</td></tr>
+  {% endfor %}
+  </tbody></table></div>
+{% else %}
+<p class="muted">Rien en cours : le générateur est au repos.</p>
+{% endif %}

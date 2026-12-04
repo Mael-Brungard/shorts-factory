@@ -1,0 +1,6 @@
+# Certificat HTTPS obtenu et renouvelé automatiquement (Let's Encrypt) pour le domaine de ton .env
+{$DOMAIN} {
+	encode zstd gzip
+	reverse_proxy shorts:8080
+	header -Server
+}

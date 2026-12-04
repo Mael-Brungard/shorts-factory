@@ -1,0 +1,107 @@
+{% extends "base.html" %}
+{% from "_macros.html" import chip, hidden with context %}
+{% block title %}Short #{{ row.id }}{% endblock %}
+{% block content %}
+{% set here = '/videos/' ~ row.id %}
+<p class="crumbs"><a href="/videos">← Vidéos</a></p>
+<div class="detail">
+  <aside>
+    {% if caps.has_video %}
+    <video class="player" controls playsinline preload="metadata"{% if row.thumb_path %} poster="/media/{{ row.id }}/thumb?v={{ row.updated_at|version }}"{% endif %}>
+      <source src="/media/{{ row.id }}/video?v={{ row.updated_at|version }}" type="video/mp4">
+    </video>
+    {% else %}
+    <div class="player ph">{% if caps.inflight %}Vidéo en cours de fabrication…{% else %}Pas de fichier vidéo{% endif %}</div>
+    {% endif %}
+    <dl class="facts">
+      <dt>Numéro</dt><dd>#{{ row.id }}</dd>
+      <dt>Sujet</dt><dd>{{ row.topic or '—' }}{% if row.kind %} <span class="muted small">({{ 'tendance' if row.kind == 'trend' else 'thème' }})</span>{% endif %}</dd>
+      <dt>Format</dt><dd>{{ (row.format or '—')|replace('_', ' ') }}</dd>
+      <dt>Durée</dt><dd>{{ row.duration|dur }}</dd>
+      <dt>Créé</dt><dd>{{ row.created_at|local('%d/%m/%Y %H:%M') }}</dd>
+      <dt>Mode</dt><dd>{{ 'publication auto' if row.auto_publish else 'validation manuelle' }}</dd>
+    </dl>
+    {% if caps.has_video %}<p class="small"><a href="/media/{{ row.id }}/video" download="short_{{ row.id }}.mp4">Télécharger le MP4</a></p>{% endif %}
+  </aside>
+
+  <section>
+    {% include "_status_panel.html" %}
+
+    {% if caps.publish or caps.republish %}
+    <form method="post" action="/videos/{{ row.id }}/publish" class="card">
+      {{ hidden(here) }}
+      <h2>{{ 'Publier' if caps.publish else 'Republier' }}</h2>
+      <div>{% for p in all_platforms %}<label class="check"><input type="checkbox" name="platforms" value="{{ p }}" {{ 'checked' if p in platforms }}> {{ PLATFORM_LABELS[p] }}</label>{% endfor %}</div>
+      {% if caps.republish %}<p class="small err">Ce short est déjà publié. Le republier crée un doublon sur les réseaux.</p>
+        <label class="check"><input type="checkbox" name="force" value="1"> Je veux quand même le republier</label>{% endif %}
+      {% if s.publisher != 'ayrshare' %}<p class="small muted">Mode simulation : la publication sera simulée (copie dans <span class="mono">data/outbox</span>).</p>{% endif %}
+      <div class="actions">
+        <button class="btn primary" type="submit">{{ 'Publier maintenant' if caps.publish else 'Republier maintenant' }}</button>
+        {% if caps.schedule %}
+        <span class="sep">ou à</span>
+        <input type="datetime-local" name="when" min="{{ now_local }}" value="{{ scheduled_input|localinput }}" aria-label="Date et heure de publication ({{ s.timezone }})">
+        <button class="btn" type="submit" formaction="/videos/{{ row.id }}/schedule">Planifier</button>
+        {% endif %}
+        {% if caps.unschedule %}<button class="btn ghost" type="submit" formaction="/videos/{{ row.id }}/unschedule">Annuler la planification</button>{% endif %}
+      </div>
+      <p class="muted small">Heure en {{ s.timezone }}.{% if s.publisher == 'ayrshare' %} TikTok : {{ 15 }} vidéos par jour maximum via Ayrshare.{% endif %}</p>
+    </form>
+    {% endif %}
+
+    {% if caps.edit %}
+    <form method="post" action="/videos/{{ row.id }}/text" class="card">
+      {{ hidden(here) }}
+      <h2>Titre, description et hashtags</h2>
+      <div class="field"><label for="t_title">Titre (YouTube : 100 caractères max)</label><input id="t_title" type="text" name="title" maxlength="100" value="{{ row.title }}" required></div>
+      <div class="field"><label for="t_desc">Description</label><textarea id="t_desc" name="description" rows="3" maxlength="1500">{{ script.description }}</textarea></div>
+      <div class="field"><label for="t_tags">Hashtags ({{ s.max_hashtags }} maximum)</label><input id="t_tags" type="text" name="hashtags" value="{% for h in hashtags %}#{{ h }} {% endfor %}"><p class="help">Séparés par des espaces. Le crédit des images est ajouté automatiquement.</p></div>
+      <button class="btn" type="submit">Enregistrer la légende</button>
+      {% if row.caption %}<h3>Légende publiée</h3><pre class="caption">{{ row.caption }}</pre>{% endif %}
+    </form>
+
+    <form method="post" action="/videos/{{ row.id }}/script" class="card">
+      {{ hidden(here) }}
+      <h2>Texte parlé</h2>
+      <p class="muted small">Modifier le texte refait la voix et le montage{% if cost %} : ≈ {{ cost|num }} crédits ElevenLabs{% endif %}. Le titre et la légende ne changent pas.</p>
+      <div class="field"><label for="s_hook">Accroche affichée en haut de la vidéo (45 caractères max)</label><input id="s_hook" type="text" name="hook" maxlength="45" value="{{ script.hook_text }}"></div>
+      {% set ns = namespace(i=0) %}
+      {% for scene in script.scenes %}
+      {% set si = loop.index0 %}
+      <div class="scene">
+        <div class="row"><strong>Scène {{ loop.index }}</strong> <span>{{ scene.emoji }}</span>
+          <span class="muted small right">image : <input type="text" name="vq_{{ si }}" value="{{ scene.visual_query }}" maxlength="80" aria-label="Recherche d'image de la scène {{ loop.index }}" class="vq"></span></div>
+        {% for ln in scene.lines %}
+        <div class="line"><span class="muted small">{{ ln.speaker }}</span>
+          <input type="text" name="line_{{ ns.i }}" value="{{ ln.text }}" maxlength="260" aria-label="Réplique de {{ ln.speaker }}"></div>
+        {% set ns.i = ns.i + 1 %}
+        {% endfor %}
+      </div>
+      {% endfor %}
+      <button class="btn primary" type="submit" data-confirm="Enregistrer le texte et refaire la voix + le montage ?">Enregistrer et refaire le rendu</button>
+    </form>
+    {% endif %}
+
+    <div class="card">
+      <h2>Autres actions</h2>
+      <div class="actions">
+        {% if caps.regenerate %}<form method="post" action="/videos/{{ row.id }}/regenerate" class="inline" data-confirm="Écrire un tout nouveau script sur le même sujet ? L'actuel sera remplacé.">{{ hidden(here) }}<button class="btn" type="submit">Réécrire un nouveau script</button></form>{% endif %}
+        {% if caps.rerender and not caps.edit %}<form method="post" action="/videos/{{ row.id }}/rerender" class="inline">{{ hidden(here) }}<button class="btn" type="submit">Refaire le rendu</button></form>{% endif %}
+        {% if caps.rerender and caps.edit %}<form method="post" action="/videos/{{ row.id }}/rerender" class="inline" data-confirm="Refaire la voix et le montage avec le même texte ?">{{ hidden(here) }}<button class="btn" type="submit">Refaire le rendu</button></form>{% endif %}
+        {% if caps.reject %}<form method="post" action="/videos/{{ row.id }}/reject" class="inline" data-confirm="Refuser ce short ?">{{ hidden('/videos?tab=review') }}<button class="btn" type="submit">Refuser</button></form>{% endif %}
+        {% if caps.cancel %}<form method="post" action="/videos/{{ row.id }}/cancel" class="inline" data-confirm="Annuler ce short ?">{{ hidden(here) }}<button class="btn" type="submit">Annuler</button></form>{% endif %}
+        {% if caps.delete %}<form method="post" action="/videos/{{ row.id }}/delete" class="inline" data-confirm="Supprimer définitivement ce short et sa vidéo ?">{{ hidden('/videos') }}<button class="btn danger" type="submit">Supprimer</button></form>{% endif %}
+        {% if caps.inflight and not caps.cancel %}<span class="muted small">Publication en cours : elle ne peut plus être annulée.</span>{% endif %}
+      </div>
+    </div>
+
+    {% if jobs %}
+    <div class="card">
+      <h2>Historique des tâches</h2>
+      <div class="tablewrap"><table><tbody>
+        {% for j in jobs %}<tr><td>{{ JOB_LABELS.get(j.type, j.type) }}</td><td>{{ JOB_STATUS.get(j.status, j.status) }}</td><td class="muted">{{ j.created_at|local }}</td><td class="err small">{{ (j.error or '')[:120] }}</td></tr>{% endfor %}
+      </tbody></table></div>
+    </div>
+    {% endif %}
+  </section>
+</div>
+{% endblock %}

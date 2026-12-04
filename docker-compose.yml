@@ -1,0 +1,40 @@
+# Démarrage simple (interface joignable seulement depuis le serveur, sur 127.0.0.1:8080 — tunnel SSH) :
+#     docker compose up -d --build
+# Avec HTTPS public automatique (domaine pointant vers le serveur, ports 80 et 443 ouverts) :
+#     docker compose --profile https up -d --build        (DOMAIN=... et COOKIE_SECURE=true dans .env)
+services:
+  shorts:
+    build: .
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      WEB_HOST: 0.0.0.0              # dans le conteneur ; le port n'est publié que sur 127.0.0.1 ci-dessous
+      WEB_PORT: "8080"
+      FORWARDED_ALLOW_IPS: "*"       # l'application n'est joignable que par Caddy (réseau interne) ou par le tunnel local
+    ports:
+      - "127.0.0.1:8080:8080"
+    volumes:
+      - data:/app/data               # base SQLite, vidéos, journaux, cache d'images : survit aux mises à jour
+      - ./assets:/app/assets:ro      # assets/music : tes musiques libres de droits (facultatif)
+    stop_grace_period: 30s           # laisse le temps d'arrêter proprement un rendu en cours
+
+  caddy:
+    image: caddy:2
+    profiles: ["https"]
+    restart: unless-stopped
+    depends_on:
+      - shorts
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      DOMAIN: ${DOMAIN:-localhost}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data             # certificats Let's Encrypt
+      - caddy_config:/config
+
+volumes:
+  data:
+  caddy_data:
+  caddy_config:

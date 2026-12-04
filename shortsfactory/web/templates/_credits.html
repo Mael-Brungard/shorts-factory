@@ -1,0 +1,11 @@
+<h2>Crédits ElevenLabs</h2>
+{% if provider != 'elevenlabs' %}
+<p class="muted">Voix gratuite de secours (edge-tts) : aucun crédit consommé.</p>
+{% elif error %}
+<p class="err">{{ error }}</p>
+{% elif info %}
+<progress value="{{ info.used }}" max="{{ info.limit or 1 }}" class="{{ 'low' if low }}"></progress>
+<p><strong>{{ info.remaining|num }}</strong> caractères restants sur {{ info.limit|num }}{% if info.tier %} <span class="muted">(offre {{ info.tier }})</span>{% endif %}</p>
+<p class="muted small">≈ {{ shorts_left|num }} shorts (environ {{ avg }} caractères chacun){% if info.reset_unix %} · remise à zéro le {{ info.reset_unix|tsdate }}{% endif %}</p>
+{% if low %}<p class="err small"><strong>Sous la réserve de {{ s.eleven_min_credits|num }} caractères :</strong> la génération est suspendue pour ne pas échouer en plein rendu.</p>{% endif %}
+{% endif %}
